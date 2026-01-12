@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정이수 생일 방탈출</title>
+
+<style>
+body{
+  margin:0;
+  background:#0b0f16;
+  color:#fff;
+  font-family:Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;
+}
+#wrap{
+  max-width:720px;
+  margin:60px auto;
+  background:#121826;
+  border-radius:16px;
+  padding:28px;
+}
+h2{margin:0 0 16px}
+#story{line-height:1.7; white-space:pre-line}
+#extra img{
+  max-width:100%;
+  border-radius:12px;
+  margin:16px 0;
+}
+input{
+  width:100%;
+  padding:12px;
+  border-radius:10px;
+  border:none;
+  background:#0f1624;
+  color:#fff;
+  margin-top:12px;
+}
+button{
+  background:#1f2937;
+  color:#fff;
+  border:none;
+  padding:10px 18px;
+  border-radius:10px;
+  cursor:pointer;
+}
+button:disabled{opacity:.4}
+#nav{margin-top:20px;display:flex;gap:10px}
+#hint{margin-top:8px;font-size:13px;opacity:.7}
+#progress{margin-top:12px;font-size:13px;opacity:.6}
+
+#popup{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.6);
+  display:none;
+  align-items:center;
+  justify-content:center;
+}
+#popupBox{
+  background:#121826;
+  padding:22px;
+  border-radius:14px;
+  width:420px;
+  text-align:center;
+}
+</style>
+</head>
+
+<body>
+
+<div id="wrap">
+  <h2 id="title"></h2>
+  <div id="extra"></div>
+  <div id="story"></div>
+
+  <div id="inputArea">
+    <input id="answer" placeholder="입력하세요">
+    <button onclick="check()">확인</button>
+    <button onclick="toggleHint()">힌트</button>
+    <div id="hint" style="display:none"></div>
+  </div>
+
+  <div id="nav">
+    <button onclick="prev()">이전</button>
+    <button id="nextBtn" onclick="next()">다음</button>
+  </div>
+
+  <div id="progress"></div>
+</div>
+
+<div id="popup">
+  <div id="popupBox">
+    <div id="popupText"></div><br>
+    <button id="popupBtn"></button>
+  </div>
+</div>
+
+<script>
+// 방지용
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e=>{
+  if(e.key==="F12"|| (e.ctrlKey&&["u","s"].includes(e.key.toLowerCase()))) e.preventDefault();
+});
+
+let step = 0;
+let cleared = new Set();
+
+const pages = [
+{
+  title:"프롤로그",
+  image:"party.png",
+  story:`1월 25일.
+정이수는 친구 황선희가 주최한 자신의 파티에 초대받아
+약속 장소로 향하고 있었다.
+
+도착했을 때, 불은 켜져 있었지만 안에는 아무도 없었다.
+
+👉 여기서 방 1 시작`,
+  free:true
+},
+{
+  title:"🔐 문제1 — 첫 단서",
+  story:`“네가 왜 여기 왔는지부터 생각해.”`,
+  hint:"니생일숫자4",
+  answer:["0125"],
+  popup:"오늘 내 생일이라 파티룸에서 모이기로 한 것 같은데... 왜 아무도 없지?"
+},
+{
+  title:"🔐 문제 2 — 가장 먼저 해야할 것",
+  story:`지금 이 상황에서 나는 뭐부터 해야할까?
+
+A. 아무도 없는 파티 사진을 찍는다
+B. 그냥 케이크부터 먹는다
+C. 연락온 건 없는지 확인한다
+D. 노래방 기계로 노래를 부른다`,
+  hint:"암거나 입력하셈",
+  any:true,
+  reactions:{
+    A:"이 상황에서도 사진부터 찍는군, 기록은 중요하지.",
+    B:"케이크는 식기 전에 먹어야지. 인정.",
+    C:"제일 정상적인 선택이다. 그래서 오히려 더 의심스럽지만.",
+    D:"그래 우선은 한 곡 뽑으면서 기다려 보면 좋겠지."
+  },
+  default:"음, 그조차 정이수같은 선택이군...통과"
+},
+{
+  title:"🔐 문제 3 — 여긴 어디 난 누구",
+  image:"party2.png",
+  story:`그렇게 기다리면서 눈에 들어오는 글자가 있다.
+
+'벽에 있는 글자는 무엇일까?'
+
+(영어 4~10글자)`,
+  hint:"선희가 사는곳",
+  answers:{
+    HELL:"가려진 글자를 떠올린다. 사람은 없고, 밖은 춥고...여기는...지옥인가",
+    HELLO:"인사하기엔 너무 조용하다. 대답해 줄 사람도 없다.",
+    HALLOWEEN:"분위기는 비슷할 수 있지만 오늘은 그날이 아니다.",
+    HALL:"그랬다면 지금쯤 훨씬 시끄러웠을 것이다. 여긴 아니다.",
+    HILL:"계단 오르느라 힘들었을진 몰라도 여긴 언덕이 아니다."
+  },
+  passAnswer:"HELL",
+  passPopup:"여기는 파티룸 HELL...? 생각해보니 오늘 모임 장소는 다른 곳이었던 것 같은데..."
+},
+{
+  title:"🔐 문제 4 — 연락",
+  story:`나는 파티룸 안에 서서 한 번 더 주변을 둘러봤다.
+불은 켜져 있고, 테이블도 준비돼 있는데 사람은 아무도 없다.
+잠시 고민하다 휴대폰을 꺼내 선희에게 메시지를 보냈다.
+지금 상황을 그대로 적어서 보낸 후, 어디로 가야 할지 물어보자.
+
+문제 : 선희가 오라고 한 정확한 장소는?`,
+  hint:"나한테 카톡보내라",
+  exactAnswer:"PARTY ROOM HELLO",
+  popup:"선희: 거기 말고 HELLO야! 빨리 와 ㅋㅋ"
+},
+{
+  title:"🔐 문제 5 — 도착",
+  story:`선희에게서 답장을 받고
+나는 자리에서 일어났다.
+
+간판을 다시 한 번 확인하고,
+밖으로 나선다.
+
+조금 떨어진 곳에서
+이번엔 익숙한 이름이 눈에 들어온다.
+
+'PARTY ROOM HELLO'
+
+문 앞에는 이미 사람들이 모여 있다.
+
+아마...내가 제일 늦은 것 같다.
+
+👉 아래 버튼을 눌러 문을 열자.`,
+  free:true,
+  nextLabel:"문 열기"
+},
+{
+  title:"엔딩",
+  story:`문을 열자
+익숙한 얼굴들이 한꺼번에 고개를 든다.
+
+잠깐의 정적 뒤—
+
+“아 드디어 왔다.”
+“왜 이렇게 늦어?”
+
+잠시 상황이 정리되기도 전에
+여기저기서 웃음이 터진다.
+
+“뭐? HELLO를 HELL로 착각했다고?”
+“야 그건 일부러 가도 쉽지 않다 ㅋㅋ”
+“그래서 혼자 노래 부르고 있었던 거야?”
+
+괜히 변명하려다
+그냥 웃고 말았다.
+
+테이블 위에는
+이미 반쯤 잘린 케이크와
+어지럽게 놓인 접시들.
+
+아무도 날 기다리지 않은 게 아니라,
+다들 이미 여기서 기다리고 있었던 거였다.
+
+“그래도 생일이잖아.”
+“오늘 주인공은 너야.”
+
+누군가 불을 다시 끈다.
+
+🎂
+“하나, 둘, 셋—”
+
+“생일 축하해 이수야!”`,
+  free:true,
+  nextLabel:"생일 축하🎂"
+}
+];
+
+function render(){
+  const p = pages[step];
+  title.innerText = p.title;
+  story.innerText = p.story;
+  extra.innerHTML = p.image ? `<img src="${p.image}">` : "";
+  inputArea.style.display = p.free ? "none":"block";
+  hint.innerText = p.hint ? `힌트 : ${p.hint}` : "";
+  hint.style.display="none";
+  answer.value="";
+  nextBtn.innerText = p.nextLabel || "다음";
+  nextBtn.disabled = !p.free && !cleared.has(step);
+  progress.innerText = `${step}/${pages.length-1}`;
+}
+
+function toggleHint(){
+  hint.style.display = hint.style.display==="none"?"block":"none";
+}
+
+function showPopup(text, goNext){
+  popupText.innerText=text;
+  popupBtn.innerText=goNext?"다음으로":"닫기";
+  popupBtn.onclick=()=>{
+    popup.style.display="none";
+    if(goNext){cleared.add(step);next();}
+  };
+  popup.style.display="flex";
+}
+
+function check(){
+  const p=pages[step];
+  const v=answer.value.trim();
+  if(p.any){showPopup(p.reactions[v.toUpperCase()]||p.default,true);return;}
+  if(p.answers){
+    if(v.toUpperCase()===p.passAnswer) showPopup(p.passPopup,true);
+    else if(p.answers[v.toUpperCase()]) showPopup(p.answers[v.toUpperCase()]);
+    else alert("이 글자는 어울리지 않는 것 같다.");
+    return;
+  }
+  if(p.exactAnswer){
+    if(v===p.exactAnswer) showPopup(p.popup,true);
+    else alert("아직 아닌 것 같다.");
+    return;
+  }
+  if(p.answer){
+    if(p.answer.includes(v)) showPopup(p.popup,true);
+    else alert("정답이 아니다.");
+  }
+}
+
+function next(){if(step<pages.length-1){step++;render();}}
+function prev(){if(step>0){step--;render();}}
+
+render();
+</script>
+
+</body>
+</html>
